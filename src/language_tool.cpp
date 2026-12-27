@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <utility>
 
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -18,49 +18,18 @@ namespace {
 constexpr int pass_limit = 4;
 constexpr std::string_view soft_hyphen = "\u00AD";
 constexpr std::string_view typographic_apostrophe = "’";
-constexpr std::string_view replacement_character = "\uFFFD";
 constexpr std::string_view spelling_rule = "MORFOLOGIK_RULE_EN_US";
 constexpr std::string_view number_word_rule = "NUMBERS_IN_WORDS";
 constexpr std::string_view repeated_beginning_rule = "ENGLISH_WORD_REPEAT_BEGINNING_RULE";
 constexpr std::string_view repeated_space_rule = "WHITESPACE_RULE";
 
-std::size_t valid_sequence_length(std::string_view text) {
-  const auto byte = [&](std::size_t i) { return i < text.size() ? static_cast<unsigned char>(text[i]) : 0U; };
-  const auto continues = [&](std::size_t i) { return (byte(i) & 0xC0U) == 0x80U; };
-  const auto lead = byte(0);
-  if (lead < 0x80) return 1;
-  if (lead >= 0xC2 && lead <= 0xDF) return continues(1) ? 2 : 0;
-  if (lead >= 0xE0 && lead <= 0xEF) {
-    if (!continues(1) || !continues(2)) return 0;
-    const bool overlong = lead == 0xE0 && byte(1) < 0xA0;
-    const bool surrogate = lead == 0xED && byte(1) >= 0xA0;
-    return overlong || surrogate ? 0 : 3;
-  }
-  if (lead >= 0xF0 && lead <= 0xF4) {
-    if (!continues(1) || !continues(2) || !continues(3)) return 0;
-    const bool overlong = lead == 0xF0 && byte(1) < 0x90;
-    const bool beyond_unicode = lead == 0xF4 && byte(1) >= 0x90;
-    return overlong || beyond_unicode ? 0 : 4;
-  }
-  return 0;
-}
-
-bool has_tag(const Token& token, Symbol tag) { return std::ranges::contains(token.readings, tag, &Reading::tag); }
-
-void add_reading(Token& token, Reading reading) {
-  if (token.readings.back().tag == Symbol::none) token.readings.pop_back();
-  token.readings.push_back(reading);
-}
-
 void mark_sentence_end(Token& token) {
-  static const Symbol tag = intern("SENT_END");
-  if (!has_tag(token, tag)) add_reading(token, {token.readings.front().lemma, tag});
+  add_end_tag(token, sentence_end_tag());
   token.sentence_end = true;
 }
 
 void mark_paragraph_end(Token& token) {
-  static const Symbol tag = intern("PARA_END");
-  if (!has_tag(token, tag)) add_reading(token, {token.readings.front().lemma, tag});
+  add_end_tag(token, paragraph_end_tag());
   token.paragraph_end = true;
 }
 
@@ -146,17 +115,11 @@ bool looks_like_code(std::string_view text) {
   return text.starts_with('-') || text.find_first_of(code_characters) != std::string_view::npos;
 }
 
-std::size_t next_character(std::string_view text, std::size_t index) {
-  do ++index;
-  while (index < text.size() && (static_cast<unsigned char>(text[index]) & 0xC0U) == 0x80U);
-  return index;
-}
-
-bool is_letter(std::string_view character) { return lowercase(character) != uppercase(character); }
-
-bool contains_letter(std::string_view text) {
-  for (std::size_t i = 0; i < text.size(); i = next_character(text, i)) {
-    if (is_letter(text.substr(i, next_character(text, i) - i))) return true;
+bool contains_cased_letter(std::string_view text) {
+  while (!text.empty()) {
+    const auto character = text.substr(0, next_character(text, 0));
+    if (lowercase(character) != uppercase(character)) return true;
+    text.remove_prefix(character.size());
   }
   return false;
 }
@@ -165,7 +128,7 @@ bool looks_like_name(std::string_view sentence_before, std::string_view word) {
   const auto first_size = next_character(word, 0);
   const auto first = word.substr(0, first_size);
   const auto rest = word.substr(first_size);
-  return lowercase(rest) != rest || (lowercase(first) != first && contains_letter(sentence_before));
+  return lowercase(rest) != rest || (lowercase(first) != first && contains_cased_letter(sentence_before));
 }
 
 const Sentence& sentence_at(const Document& document, std::uint32_t offset) {
@@ -181,7 +144,7 @@ std::vector<bool> foreign_sentences(const Document& document, std::span<const Ma
   for (std::size_t i = 0; i < document.sentences.size(); ++i) {
     const auto words = std::ranges::count_if(document.sentences[i].tokens, [](const Token& token) {
       const auto text = view(token.text);
-      return next_character(text, 0) < text.size() && contains_letter(text);
+      return next_character(text, 0) < text.size() && contains_cased_letter(text);
     });
     const bool is_short_selection = document.sentences.size() == 1 && misspelled[i] <= 2;
     foreign.push_back(!is_short_selection && misspelled[i] * 2 > words);
@@ -266,17 +229,6 @@ std::vector<Match> clean(std::vector<Match> matches, const Document& document) {
 
 }  // namespace
 
-std::string replace_invalid_utf8(std::string_view text) {
-  std::string valid;
-  valid.reserve(text.size());
-  while (!text.empty()) {
-    const auto size = valid_sequence_length(text);
-    valid.append(size ? text.substr(0, size) : replacement_character);
-    text.remove_prefix(std::max<std::size_t>(size, 1));
-  }
-  return valid;
-}
-
 LanguageTool::LanguageTool(const std::filesystem::path& data)
     : tagger_(data),
       synthesizer_(data),
@@ -296,23 +248,20 @@ Sentence LanguageTool::analyze_sentence(std::string_view text) const {
     Token token;
     token.start = static_cast<std::uint32_t>(original.data() - text.data());
     token.end = token.start + static_cast<std::uint32_t>(original.size());
-    token.text = original.contains(soft_hyphen) ? intern(rules::replace_all(original, soft_hyphen, "")) : intern(original);
+    token.text = original.contains(soft_hyphen) ? intern(replace_all(original, soft_hyphen, "")) : intern(original);
     const auto word = view(token.text);
     if (word.size() > typographic_apostrophe.size() && word.contains(typographic_apostrophe)) {
-      token.text = intern(rules::replace_all(word, typographic_apostrophe, "'"));
+      token.text = intern(replace_all(word, typographic_apostrophe, "'"));
       token.typographic_apostrophe = true;
     }
-    token.whitespace = rules::is_whitespace(view(token.text));
+    token.whitespace = is_whitespace(view(token.text));
+    if (!tokens.empty() && tokens.back().whitespace) token.whitespace_before = tokens.back().text;
     token.linebreak = std::ranges::contains(std::array<std::string_view, 4>{"\n", "\r\n", "\r", "\n\r"}, view(token.text));
     token.readings = tagger_.tag(token.text);
     if (token.readings.empty()) token.readings.emplace_back();
     tokens.push_back(std::move(token));
   }
   chunker_.add_chunks(tokens);
-
-  for (std::size_t i = 1; i < tokens.size(); ++i) {
-    if (rules::is_whitespace(view(tokens[i - 1].text))) tokens[i].whitespace_before = tokens[i - 1].text;
-  }
 
   Token first;
   first.sentence_start = true;

@@ -67,5 +67,3 @@ inline bool SentenceView::matches(const ReadingTest& test, int position) const {
 }
 
 bool is_real_tag(Symbol tag);
-Symbol sentence_end_tag();
-Symbol paragraph_end_tag();

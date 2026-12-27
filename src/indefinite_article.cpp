@@ -1,14 +1,14 @@
 #include "indefinite_article.hpp"
 
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
 
 std::unordered_set<std::string> load_words(const std::filesystem::path& path) {
   std::unordered_set<std::string> words;
-  rules::for_each_entry(path, [&](std::string_view line) {
-    const std::string_view word = rules::trim(line);
+  for_each_entry(path, [&](std::string_view line) {
+    const std::string_view word = trim(line);
     words.insert(word.starts_with('*') ? std::string(word.substr(1)) : lowercase(word));
   });
   return words;
@@ -38,7 +38,7 @@ IndefiniteArticle IndefiniteArticles::article_for(std::string_view token, bool w
   if (after_a && after_an) return IndefiniteArticle::a_or_an;
   if (after_a) return IndefiniteArticle::a;
   if (after_an) return IndefiniteArticle::an;
-  if (rules::is_all_uppercase(word) || rules::is_mixed_case(word)) return IndefiniteArticle::unknown;
+  if (is_all_uppercase(word) || is_mixed_case(word)) return IndefiniteArticle::unknown;
   if (an_prefix_.find(token)) return IndefiniteArticle::an;
   const bool starts_with_vowel = std::string_view("aeiouAEIOU").contains(word.front());
   return starts_with_vowel && !a_despite_vowel_.find(token) ? IndefiniteArticle::an : IndefiniteArticle::a;

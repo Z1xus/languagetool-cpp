@@ -222,16 +222,6 @@ class BeamSearch {
   JavaPriorityQueue next_;
 };
 
-char32_t decode(std::string_view text, std::size_t& position) {
-  const auto lead = static_cast<unsigned char>(text[position++]);
-  if (lead < 0x80) return lead;
-  const int trailing = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : 1;
-  char32_t code_point = lead & (0x3F >> trailing);
-  for (int i = 0; i < trailing && position < text.size(); ++i)
-    code_point = code_point << 6 | (static_cast<unsigned char>(text[position++]) & 0x3F);
-  return code_point;
-}
-
 bool is_space_separator(char32_t c) {
   return c == ' ' || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F ||
          c == 0x3000;
@@ -242,7 +232,7 @@ bool is_whitespace(char32_t c) { return (c >= '\t' && c <= '\r') || (c >= 0x1C &
 bool is_ignored_by_chunker(std::string_view token) {
   if (std::ranges::all_of(token, [](char byte) { return static_cast<unsigned char>(byte) <= ' '; })) return true;
   std::size_t position = 0;
-  return is_space_separator(decode(token, position)) && position == token.size();
+  return is_space_separator(next_code_point(token, position)) && position == token.size();
 }
 
 bool is_ascii_upper(char16_t c) { return c >= 'A' && c <= 'Z'; }
@@ -427,7 +417,7 @@ struct Chunker::State {
     };
     for (std::size_t position = 0; position < text.size();) {
       const std::size_t start = position;
-      const char32_t c = decode(text, position);
+      const char32_t c = next_code_point(text, position);
       if (is_whitespace(c)) {
         finish_chunk();
       } else if (c == U'’') {

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dictionary.hpp"
 #include "rules_phrases.hpp"
+#include "speller.hpp"
 
 namespace rules {
 

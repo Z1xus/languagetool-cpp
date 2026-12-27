@@ -4,7 +4,7 @@
 #include <array>
 #include <span>
 
-#include "rules_text.hpp"
+#include "text.hpp"
 
 namespace {
 
@@ -24,7 +24,7 @@ constexpr std::string_view common_rules =
     "\"\uE00A.*\uE00A\uE00A.*\"";
 
 std::string translate(std::string text, Characters from, Characters to, std::string_view prefix = {}) {
-  for (std::size_t i = 0; i < from.size(); ++i) text = rules::replace_all(text, std::string(prefix).append(from[i]), to[i]);
+  for (std::size_t i = 0; i < from.size(); ++i) text = replace_all(text, std::string(prefix).append(from[i]), to[i]);
   return text;
 }
 
@@ -45,7 +45,7 @@ std::string rule_source(std::string source, std::string_view language) {
   source = Regex("(^|[\n;])#([^\n;#]*#[^\n]*\\[:" + std::string(language) + ":][^\n]*)").replace_all(source, "$1$2");
   source = Regex("(#[^\n]*)?(\n|$)").replace_all(source, ";");
   if (!source.contains("__numbertext__")) source.insert(0, "__numbertext__;");
-  return rules::replace_all(source, "__numbertext__", common_rules);
+  return replace_all(source, "__numbertext__", common_rules);
 }
 
 std::string compile_replacement(std::string_view text) {
@@ -59,14 +59,14 @@ std::string compile_replacement(std::string_view text) {
   std::string out = translate(without_quotes(text), call_characters, escaped_placeholders, "\\");
   out = leading_separator.replace_all(out, "\\$(\uE00A\uE00A|\\$$1\uE00A");
   out = separator.replace_all(out, "\\$(\uE00A$1\uE00A\\$$2\uE00A");
-  out = rules::replace_all(trailing_separator.replace_all(out, "|\uE00A)"), "]", ")");
+  out = replace_all(trailing_separator.replace_all(out, "|\uE00A)"), "]", ")");
   out = adjacent_calls.replace_all(out, "$1||\\$");
   out = translate(std::move(out), placeholders, source_characters);
   out = translate(std::move(out), Characters(call_characters).first(placeholders.size()), placeholders);
   out = translate(std::move(out), escaped_placeholders, call_characters);
   out = group_call.replace_all(out, "\uE000\uE001\\$$1\uE002");
   out = group_reference.replace_all(out, "\\$$1");
-  return rules::replace_all(out, "\\n", "\n");
+  return replace_all(out, "\\n", "\n");
 }
 
 }  // namespace
@@ -90,7 +90,7 @@ Soros::Soros(std::string source, std::string_view language) : call_(call_pattern
     const std::string replacement = compile_replacement(group(line, groups, 2));
     std::string pattern =
         translate(without_quotes(group(line, groups, 1)), Characters(placeholders).subspan(1), Characters(source_characters).subspan(1));
-    pattern = rules::replace_all(std::move(pattern), placeholders[0], "\\\\");
+    pattern = replace_all(std::move(pattern), placeholders[0], "\\\\");
     const bool only_at_start = pattern.starts_with('^');
     if (only_at_start) pattern.erase(0, 1);
     if (!prefix.empty()) pattern.insert(0, prefix + (pattern.empty() ? "" : " "));

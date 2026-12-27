@@ -5,6 +5,8 @@
 
 #include <stdexcept>
 
+#include "unicode.hpp"
+
 namespace {
 
 constexpr std::size_t first_jit_stack_bytes = 32 * 1024;
@@ -226,9 +228,7 @@ std::string Regex::replace_all(std::string_view text, std::string_view java_repl
     position = groups[0].second;
     if (groups[0].first == groups[0].second) {
       if (position == text.size()) return out;
-      const auto next = position + 1;
-      auto stop = next;
-      while (stop < text.size() && (static_cast<unsigned char>(text[stop]) & 0xC0) == 0x80) ++stop;
+      const std::size_t stop = next_character(text, position);
       out += text.substr(position, stop - position);
       position = stop;
     }

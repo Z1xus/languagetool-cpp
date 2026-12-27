@@ -7,12 +7,12 @@
 
 #include "chunker.hpp"
 #include "dictionary.hpp"
-#include "patterns.hpp"
+#include "pattern_disambiguation.hpp"
+#include "pattern_rules.hpp"
 #include "rules.hpp"
 #include "segmentation.hpp"
+#include "speller.hpp"
 #include "spelling.hpp"
-
-std::string replace_invalid_utf8(std::string_view text);
 
 class LanguageTool {
  public:

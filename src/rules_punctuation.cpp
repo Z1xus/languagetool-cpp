@@ -1,9 +1,8 @@
 #include "rules_punctuation.hpp"
 
-#include <algorithm>
-
 #include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
+#include "unicode.hpp"
 
 namespace rules {
 
@@ -41,13 +40,6 @@ bool is_removable_space(const Token& token) { return is_space(token) && view(tok
 
 std::size_t after_removable_spaces(const std::vector<Token>& tokens, std::size_t position) {
   while (position < tokens.size() && is_removable_space(tokens[position])) ++position;
-  return position;
-}
-
-std::uint32_t previous_character(std::string_view text, std::uint32_t position) {
-  if (position == 0) return 0;
-  do --position;
-  while (position > 0 && (static_cast<unsigned char>(text[position]) & 0xC0) == 0x80);
   return position;
 }
 
@@ -96,7 +88,7 @@ void check_double_punctuation(const Sentence& sentence, std::vector<Match>& matc
   static const Symbol comma = intern(",");
   static const Symbol dot = intern(".");
   const auto report = [&](const Token& token, std::vector<std::string> suggestions) {
-    const auto from = previous_character(sentence.text, token.start);
+    const auto from = static_cast<std::uint32_t>(previous_character(sentence.text, token.start));
     matches.push_back({"DOUBLE_PUNCTUATION", sentence.offset + from, sentence.offset + token.start + 1, std::move(suggestions), 0});
   };
 

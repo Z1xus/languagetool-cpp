@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -29,6 +30,27 @@ struct Token {
   std::vector<Reading> readings;
   std::vector<Symbol> chunks;
 };
+
+inline Symbol sentence_end_tag() {
+  static const Symbol tag = intern("SENT_END");
+  return tag;
+}
+
+inline Symbol paragraph_end_tag() {
+  static const Symbol tag = intern("PARA_END");
+  return tag;
+}
+
+inline bool has_tag(const Token& token, Symbol tag) { return std::ranges::contains(token.readings, tag, &Reading::tag); }
+
+inline void add_reading(Token& token, Reading reading) {
+  if (!token.readings.empty() && token.readings.back().tag == Symbol::none) token.readings.pop_back();
+  token.readings.push_back(reading);
+}
+
+inline void add_end_tag(Token& token, Symbol tag) {
+  if (!has_tag(token, tag)) add_reading(token, {token.readings.front().lemma, tag});
+}
 
 struct Sentence {
   std::string_view text;

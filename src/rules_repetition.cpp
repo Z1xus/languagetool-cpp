@@ -6,7 +6,7 @@
 #include <unordered_set>
 
 #include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace rules {
@@ -17,12 +17,6 @@ std::unordered_set<Symbol> symbols(std::initializer_list<std::string_view> words
   std::unordered_set<Symbol> set;
   for (const auto text : words) set.insert(intern(text));
   return set;
-}
-
-bool is_emoji(std::string_view text) {
-  static const Regex astral("[\\x{10000}-\\x{10FFFF}]");
-  static const Regex readable("[\\p{L}\\d\\p{P}\\p{Zs}]+");
-  return astral.find(text) && !readable.matches(text);
 }
 
 bool is_word(std::string_view text) {

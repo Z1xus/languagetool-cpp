@@ -10,9 +10,9 @@
 #include "automaton.hpp"
 #include "indefinite_article.hpp"
 #include "regex.hpp"
-#include "rules_text.hpp"
 #include "soros.hpp"
 #include "spelling_search.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -24,8 +24,8 @@ Symbol symbol_or_none(std::string_view text) { return text.empty() ? Symbol::non
 
 template <typename Consumer>
 void for_each_manual_reading(const std::filesystem::path& path, Consumer consume) {
-  rules::for_each_entry(path, [&](std::string_view line) {
-    const auto columns = rules::split(rules::without_comment(line), '\t');
+  for_each_entry(path, [&](std::string_view line) {
+    const auto columns = split(without_comment(line), '\t');
     if (columns.size() == 3) consume(columns[0], columns[1], columns[2]);
   });
 }
@@ -74,14 +74,14 @@ struct Tagger::State {
   std::vector<Reading> look_up_any_case(const std::string& word) const {
     std::vector<Reading> readings = look_up(word);
     const std::string lower = lowercase(word);
-    if (word != lower && !rules::is_mixed_case(word)) readings.append_range(look_up(lower));
+    if (word != lower && !is_mixed_case(word)) readings.append_range(look_up(lower));
     return readings;
   }
 
   std::vector<Reading> tag(std::string word) const {
-    if (word != "’") word = rules::replace_all(word, "’", "'");
+    if (word != "’") word = replace_all(word, "’", "'");
     std::vector<Reading> readings = look_up_any_case(word);
-    const bool shouted = rules::is_all_uppercase(word);
+    const bool shouted = is_all_uppercase(word);
     const std::string lower = lowercase(word);
     if (readings.empty() && shouted) readings = look_up(uppercase_first(lower));
     if (readings.empty() && lower.ends_with("in'")) {
@@ -126,7 +126,7 @@ struct Synthesizer::State {
     load_forms(english / "added.txt", added);
     load_forms(english / "removed.txt", removed);
     load_forms(english / "do-not-synthesize.txt", removed);
-    rules::for_each_entry(english / "english_tags.txt", [&](std::string_view line) { tags.emplace_back(rules::trim(line)); });
+    for_each_entry(english / "english_tags.txt", [&](std::string_view line) { tags.emplace_back(trim(line)); });
   }
 
   void append_forms(std::string_view lemma, std::string_view tag, std::string_view determiner, std::vector<std::string>& forms) const {
@@ -156,9 +156,7 @@ struct Synthesizer::State {
     return "a " + uncapitalized(word);
   }
 
-  static std::string uncapitalized(std::string_view word) {
-    return rules::is_capitalized(word) ? rules::uncapitalize(word) : std::string(word);
-  }
+  static std::string uncapitalized(std::string_view word) { return is_capitalized(word) ? uncapitalize(word) : std::string(word); }
 
   const std::vector<std::string_view>& matching_tags(std::string_view pattern) const {
     const auto [entry, inserted] = tags_by_pattern.try_emplace(std::string(pattern));

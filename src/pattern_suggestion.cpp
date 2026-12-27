@@ -3,14 +3,10 @@
 #include <algorithm>
 #include <ranges>
 
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
-
-constexpr std::string_view suggestion_start = "<suggestion>";
-constexpr std::string_view suggestion_end = "</suggestion>";
-constexpr std::string_view spelling_check_mark = "<pleasespellme/>";
 
 bool is_digit(char character) { return character >= '0' && character <= '9'; }
 
@@ -72,7 +68,7 @@ bool converts_leading_word(const SuggestionText& text) {
 
 bool is_shouted(std::span<const Token* const> words) {
   static const Regex letter("\\p{L}");
-  return std::ranges::all_of(words, [](const Token* word) { return rules::is_all_uppercase(view(word->text)); }) &&
+  return std::ranges::all_of(words, [](const Token* word) { return is_all_uppercase(view(word->text)); }) &&
          std::ranges::any_of(words, [](const Token* word) { return letter.find(view(word->text)); });
 }
 
@@ -85,9 +81,9 @@ SuggestionCase suggestion_case(const GrammarRule& rule, const MatchedWords& matc
   if (preserves && first <= matched.match.last && is_shouted(words.subspan(first, matched.match.last + 1 - first))) {
     result.all_uppercase = matched.match.last > first || utf16_length(text) - std::ranges::count(text, '\'') > 1;
   }
-  result.starts_uppercase = preserves && rules::starts_with_uppercase(text);
+  result.starts_uppercase = preserves && starts_with_uppercase(text);
   if (words[first]->sentence_start && marked + 1 < static_cast<int>(words.size())) {
-    result.starts_uppercase = rules::starts_with_uppercase(view(words[marked + 1]->text));
+    result.starts_uppercase = starts_with_uppercase(view(words[marked + 1]->text));
   }
   return result;
 }
@@ -111,7 +107,7 @@ std::vector<std::string> extract_suggestions(std::string_view text, std::string_
     std::string suggestion(text.substr(content, end - content));
     start = end + suggestion_end.size();
     if (suggestion.contains(misspelled_mark)) continue;
-    if (letter_case.all_uppercase && (suggestion.contains(' ') || !rules::is_mixed_case(suggestion))) {
+    if (letter_case.all_uppercase && (suggestion.contains(' ') || !is_mixed_case(suggestion))) {
       if (auto shouted = uppercase(suggestion); shouted != original) suggestion = std::move(shouted);
     } else if (letter_case.starts_uppercase) {
       suggestion = uppercase_first(suggestion);

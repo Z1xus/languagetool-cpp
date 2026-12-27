@@ -4,7 +4,7 @@
 #include <set>
 
 #include "pattern_view.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -56,10 +56,10 @@ std::string convert_case(TokenReference::CaseConversion conversion, std::string 
     case none:
       return text;
     case preserve:
-      if (!rules::starts_with_uppercase(sample)) return text;
-      return rules::is_all_uppercase(sample) ? uppercase(text) : uppercase_first(text);
+      if (!starts_with_uppercase(sample)) return text;
+      return is_all_uppercase(sample) ? uppercase(text) : uppercase_first(text);
     case startlower:
-      return rules::uncapitalize(text);
+      return uncapitalize(text);
     case startupper:
       return uppercase_first(text);
     case allupper:

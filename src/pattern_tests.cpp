@@ -19,15 +19,7 @@ struct TooComplex {};
 std::vector<char32_t> decode(std::string_view text) {
   std::vector<char32_t> characters;
   characters.reserve(text.size());
-  for (std::size_t i = 0; i < text.size();) {
-    const auto lead = static_cast<unsigned char>(text[i]);
-    const std::size_t length = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
-    char32_t character = length == 1 ? lead : lead & (0x7F >> length);
-    for (std::size_t k = 1; k < length && i + k < text.size(); ++k)
-      character = (character << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
-    characters.push_back(character);
-    i += length;
-  }
+  for (std::size_t position = 0; position < text.size();) characters.push_back(next_code_point(text, position));
   return characters;
 }
 

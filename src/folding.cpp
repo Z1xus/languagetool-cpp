@@ -49,11 +49,7 @@ std::u16string to_utf16(std::string_view text) {
   std::u16string units;
   units.reserve(text.size());
   for (std::size_t position = 0; position < text.size();) {
-    const auto lead = static_cast<unsigned char>(text[position++]);
-    const int trailing = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
-    char32_t code_point = trailing == 0 ? lead : lead & (0x3F >> trailing);
-    for (int i = 0; i < trailing && position < text.size(); ++i)
-      code_point = code_point << 6 | (static_cast<unsigned char>(text[position++]) & 0x3F);
+    const char32_t code_point = next_code_point(text, position);
     if (code_point >= 0x10000) {
       units += static_cast<char16_t>(0xD7C0 + (code_point >> 10));
       units += static_cast<char16_t>(0xDC00 | (code_point & 0x3FF));

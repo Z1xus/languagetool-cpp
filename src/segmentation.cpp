@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdint>
 #include <functional>
 #include <optional>
 #include <pugixml.hpp>
@@ -14,7 +13,7 @@
 #include <utility>
 
 #include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 
 namespace {
 
@@ -147,7 +146,7 @@ bool is_sentence_punctuation(std::string_view token) { return token.size() == 1 
 
 bool may_follow_url(std::string_view token) {
   static constexpr std::array<std::string_view, 9> marks{"\"", "»", "«", "‘", "’", "“", "”", "'", "."};
-  return rules::is_whitespace(token) || std::ranges::contains(marks, token);
+  return is_whitespace(token) || std::ranges::contains(marks, token);
 }
 
 struct TextHash {
@@ -283,7 +282,7 @@ struct Segmenter::State {
 
   bool url_ends_at(const Pieces& pieces, std::size_t i, std::optional<std::string_view> quote) const {
     const std::string_view token = pieces[i];
-    if (rules::is_whitespace(token) || token == ")" || token == "]" || !url_characters.matches(token)) return true;
+    if (is_whitespace(token) || token == ")" || token == "]" || !url_characters.matches(token)) return true;
     if (i + 1 == pieces.size()) return token == "." || token == quote;
     return may_follow_url(pieces[i + 1]) && (is_sentence_punctuation(token) || token == quote);
   }

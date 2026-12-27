@@ -1,3 +1,5 @@
+#include "pattern_rules.hpp"
+
 #include <algorithm>
 #include <ranges>
 #include <unordered_map>
@@ -7,8 +9,7 @@
 #include "pattern_loader.hpp"
 #include "pattern_matcher.hpp"
 #include "pattern_suggestion.hpp"
-#include "patterns.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -207,7 +208,7 @@ void PatternRules::State::check_regex(std::size_t number, const Sentence& senten
     for (const auto& [group_from, group_to] : groups)
       texts.emplace_back(group_from == Regex::unset ? std::string_view() : sentence.text.substr(group_from, group_to - group_from));
     const auto original = sentence.text.substr(from, to - from);
-    const SuggestionCase letter_case{false, from == 0 && rules::starts_with_uppercase(original)};
+    const SuggestionCase letter_case{false, from == 0 && starts_with_uppercase(original)};
     const auto text = expand_groups(rule.message, texts) + expand_groups(rule.suggestions, texts);
     output.push_back({rule.full_id, static_cast<std::uint32_t>(sentence.offset + from), static_cast<std::uint32_t>(sentence.offset + to),
                       extract_suggestions(text, original, letter_case), rule.priority});

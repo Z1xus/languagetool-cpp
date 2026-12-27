@@ -2,15 +2,7 @@
 
 #include <algorithm>
 
-#include "pattern_view.hpp"
-
 namespace {
-
-bool has_tag(const std::vector<Reading>& readings, Symbol tag) { return std::ranges::contains(readings, tag, &Reading::tag); }
-
-void restore_end(Token& token, Symbol tag) {
-  if (!has_tag(token.readings, tag)) add_reading(token, {token.readings[0].lemma, tag});
-}
 
 Symbol lemma_for(const Token& token, Symbol tag) {
   Symbol lemma = Symbol::none;
@@ -27,14 +19,9 @@ bool has_tag_like(const Token& token, const Regex& tag) {
                              [&](const Reading& reading) { return reading.tag != Symbol::none && tag.matches(view(reading.tag)); });
 }
 
-void add_reading(Token& token, Reading reading) {
-  if (token.readings.back().tag == Symbol::none) token.readings.pop_back();
-  token.readings.push_back(reading);
-}
-
 void remove_reading(Token& token, Symbol text, Reading removed) {
-  const bool ends_sentence = has_tag(token.readings, sentence_end_tag());
-  const bool ends_paragraph = has_tag(token.readings, paragraph_end_tag());
+  const bool ends_sentence = has_tag(token, sentence_end_tag());
+  const bool ends_paragraph = has_tag(token, paragraph_end_tag());
   const bool any_lemma = view(removed.lemma).empty();
   const bool any_tag = view(removed.tag).empty();
   const bool any_text = view(text).empty();
@@ -43,8 +30,8 @@ void remove_reading(Token& token, Symbol text, Reading removed) {
     return (any_lemma || reading.lemma == removed.lemma) && (any_tag || reading.tag == removed.tag);
   });
   if (token.readings.empty()) token.readings.push_back({});
-  if (ends_sentence) restore_end(token, sentence_end_tag());
-  if (ends_paragraph) restore_end(token, paragraph_end_tag());
+  if (ends_sentence) add_end_tag(token, sentence_end_tag());
+  if (ends_paragraph) add_end_tag(token, paragraph_end_tag());
 }
 
 void remove_tags(Token& token, const Regex& tag) {
@@ -55,11 +42,11 @@ void remove_tags(Token& token, const Regex& tag) {
 }
 
 void replace_readings(Token& token, std::vector<Reading> readings) {
-  const bool ends_sentence = has_tag(token.readings, sentence_end_tag());
-  const bool ends_paragraph = has_tag(token.readings, paragraph_end_tag());
+  const bool ends_sentence = has_tag(token, sentence_end_tag());
+  const bool ends_paragraph = has_tag(token, paragraph_end_tag());
   token.readings = std::move(readings);
-  if (ends_sentence) restore_end(token, sentence_end_tag());
-  if (ends_paragraph) restore_end(token, paragraph_end_tag());
+  if (ends_sentence) add_end_tag(token, sentence_end_tag());
+  if (ends_paragraph) add_end_tag(token, paragraph_end_tag());
 }
 
 void keep_tags(Token& token, const TagChoice& choice) {
@@ -75,7 +62,7 @@ void keep_tags(Token& token, const TagChoice& choice) {
     }
   }
   for (const Symbol tag : {sentence_end_tag(), paragraph_end_tag()}) {
-    if (has_tag(token.readings, tag)) kept.push_back({token.readings[0].lemma, tag});
+    if (has_tag(token, tag)) kept.push_back({token.readings[0].lemma, tag});
   }
   if (!kept.empty()) replace_readings(token, std::move(kept));
 }

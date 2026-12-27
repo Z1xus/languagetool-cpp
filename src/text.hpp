@@ -10,8 +10,6 @@
 
 #include "analysis.hpp"
 
-namespace rules {
-
 template <typename Value>
 class SymbolMemo {
  public:
@@ -48,6 +46,7 @@ std::vector<std::string> split(std::string_view text, char separator);
 
 bool is_single_character(std::string_view text);
 bool is_letter(std::string_view character);
+bool is_emoji(std::string_view text);
 bool is_whitespace(std::string_view token);
 bool contains_digit(std::string_view text);
 bool is_all_uppercase(std::string_view text);
@@ -62,8 +61,5 @@ Symbol lowercased(Symbol text);
 std::string replace_first_ignoring_case(std::string_view text, std::string_view needle, std::string_view replacement);
 std::string specific_id(std::string_view rule, std::string_view text);
 
-bool has_tag(const Token& token, Symbol tag);
 bool has_tag_containing(const Token& token, std::string_view part);
 bool preceded_by_whitespace(const Token& token);
-
-}  // namespace rules

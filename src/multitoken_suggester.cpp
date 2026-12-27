@@ -8,7 +8,7 @@
 
 #include "folding.hpp"
 #include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -134,17 +134,17 @@ std::size_t length_difference(const Text& first, const Text& second) {
 }  // namespace
 
 std::string spelling_form(std::string_view line) {
-  const std::string_view content = rules::without_comment(line);
+  const std::string_view content = without_comment(line);
   if (content.contains('+')) return {};
-  const auto columns = rules::split(content, '\t');
+  const auto columns = split(content, '\t');
   if (columns.size() > 1 && !columns[1].starts_with("NN") && !columns[1].starts_with("JJ")) return {};
-  return std::string(rules::trim(columns.front()));
+  return std::string(trim(columns.front()));
 }
 
 MultitokenSuggester::MultitokenSuggester(const std::filesystem::path& data, Misspelled misspelled) : misspelled_(std::move(misspelled)) {
   std::unordered_map<Text, std::vector<std::string>> phrases_by_key;
   for (const auto* name : {"resource/en/multiwords.txt", "resource/spelling_global.txt"}) {
-    rules::for_each_entry(data / name, [&](std::string_view line) {
+    for_each_entry(data / name, [&](std::string_view line) {
       const std::string phrase = spelling_form(line);
       const Text key = normalized_key(phrase);
       if (!key.contains(u' ')) return;
@@ -163,7 +163,7 @@ MultitokenSuggester::MultitokenSuggester(const std::filesystem::path& data, Miss
 std::vector<std::string> MultitokenSuggester::suggest(std::string_view phrase, bool words_accepted) const {
   static const Regex spaces("\\p{Zs}+");
   const std::string original = spaces.replace_all(phrase, " ");
-  const std::string joined = rules::replace_all(rules::replace_all(original, "- ", "-"), " -", "-");
+  const std::string joined = replace_all(replace_all(original, "- ", "-"), " -", "-");
   if (is_split_error(joined)) return {};
 
   const Text key = normalized_key(joined);
@@ -188,7 +188,7 @@ std::vector<std::string> MultitokenSuggester::suggest(std::string_view phrase, b
 
 bool MultitokenSuggester::is_split_error(const std::string& phrase) const {
   const std::vector<Text> parts = split_words(to_utf16(phrase));
-  if (parts.size() != 2 || rules::is_capitalized(to_utf8(parts[1]))) return false;
+  if (parts.size() != 2 || is_capitalized(to_utf8(parts[1]))) return false;
   const auto both_accepted = [&](const Text& first, const Text& second) {
     return !misspelled_(to_utf8(first)) && !misspelled_(to_utf8(second));
   };

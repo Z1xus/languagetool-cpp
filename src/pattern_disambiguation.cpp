@@ -1,3 +1,5 @@
+#include "pattern_disambiguation.hpp"
+
 #include <algorithm>
 #include <map>
 #include <ranges>
@@ -8,7 +10,6 @@
 #include "pattern_loader.hpp"
 #include "pattern_matcher.hpp"
 #include "pattern_readings.hpp"
-#include "patterns.hpp"
 
 namespace {
 

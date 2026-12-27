@@ -28,6 +28,7 @@
 
 #include "language_tool.hpp"
 #include "selection.hpp"
+#include "unicode.hpp"
 
 using namespace std::chrono_literals;
 

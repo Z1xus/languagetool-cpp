@@ -1,4 +1,4 @@
-#include "rules_text.hpp"
+#include "text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -6,17 +6,9 @@
 #include "regex.hpp"
 #include "unicode.hpp"
 
-namespace rules {
-
 namespace {
 
 const std::string basic_plane = "(?![\\x{10000}-\\x{10FFFF}])";
-
-std::size_t character_size(std::string_view text) {
-  const auto lead = static_cast<unsigned char>(text.front());
-  const std::size_t size = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
-  return std::min(size, text.size());
-}
 
 bool has_letter_not_lowercase(std::string_view text) {
   static const Regex letter_not_lowercase(basic_plane + "(?=\\p{L})\\P{Lowercase}");
@@ -71,7 +63,13 @@ std::vector<std::string> split(std::string_view text, char separator) {
   return parts;
 }
 
-bool is_single_character(std::string_view text) { return !text.empty() && text.size() < 4 && character_size(text) == text.size(); }
+bool is_single_character(std::string_view text) { return !text.empty() && text.size() < 4 && next_character(text, 0) == text.size(); }
+
+bool is_emoji(std::string_view text) {
+  static const Regex plain_text(R"([\p{L}\d\p{P}\p{Zs}]+)");
+  constexpr unsigned char first_supplementary_lead = 0xF0;
+  return std::ranges::any_of(text, [](unsigned char byte) { return byte >= first_supplementary_lead; }) && !plain_text.matches(text);
+}
 
 bool is_letter(std::string_view character) {
   static const Regex letter("\\p{L}");
@@ -89,7 +87,7 @@ bool is_all_uppercase(std::string_view text) {
 }
 
 bool is_capitalized(std::string_view text) {
-  return starts_with_uppercase(text) && !has_letter_not_lowercase(text.substr(character_size(text)));
+  return starts_with_uppercase(text) && !has_letter_not_lowercase(text.substr(next_character(text, 0)));
 }
 
 bool is_mixed_case(std::string_view text) { return !is_all_uppercase(text) && !is_capitalized(text) && has_letter_not_lowercase(text); }
@@ -111,7 +109,7 @@ bool starts_with_lowercase(std::string_view text) {
 
 std::string uncapitalize(std::string_view text) {
   if (text.empty()) return {};
-  const auto size = character_size(text);
+  const auto size = next_character(text, 0);
   return lowercase(text.substr(0, size)).append(text.substr(size));
 }
 
@@ -133,8 +131,10 @@ std::string specific_id(std::string_view rule, std::string_view text) {
   const std::string name = uppercase(text);
   std::string id(rule);
   id += '_';
-  for (std::string_view rest = trim(name); !rest.empty(); rest.remove_prefix(character_size(rest))) {
-    const auto character = rest.substr(0, character_size(rest));
+  auto rest = trim(name);
+  while (!rest.empty()) {
+    const auto character = rest.substr(0, next_character(rest, 0));
+    rest.remove_prefix(character.size());
     if ((character[0] >= 'A' && character[0] <= 'Z') || is_latin1_capital(character)) {
       id += character;
     } else if (character == "'") {
@@ -146,12 +146,8 @@ std::string specific_id(std::string_view rule, std::string_view text) {
   return id;
 }
 
-bool has_tag(const Token& token, Symbol tag) { return std::ranges::contains(token.readings, tag, &Reading::tag); }
-
 bool has_tag_containing(const Token& token, std::string_view part) {
   return std::ranges::any_of(token.readings, [&](const Reading& reading) { return view(reading.tag).contains(part); });
 }
 
 bool preceded_by_whitespace(const Token& token) { return !view(token.whitespace_before).empty(); }
-
-}  // namespace rules

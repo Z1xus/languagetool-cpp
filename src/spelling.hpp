@@ -6,6 +6,7 @@
 
 #include "analysis.hpp"
 #include "dictionary.hpp"
+#include "speller.hpp"
 
 class SpellingRule {
  public:

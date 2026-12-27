@@ -1,15 +1,14 @@
+#include "speller.hpp"
+
 #include <algorithm>
 #include <array>
-#include <cmath>
-#include <fstream>
 #include <unordered_map>
 #include <unordered_set>
 
-#include "dictionary.hpp"
 #include "folding.hpp"
 #include "multitoken_suggester.hpp"
-#include "rules_text.hpp"
 #include "spelling_search.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -22,7 +21,7 @@ constexpr int max_distance = 3;
 std::string replacement_pairs(const std::filesystem::path& path) {
   constexpr std::string_view property = "fsa.dict.speller.replacement-pairs=";
   std::string pairs;
-  rules::for_each_entry(path, [&](std::string_view line) {
+  for_each_entry(path, [&](std::string_view line) {
     if (line.starts_with(property)) pairs = line.substr(property.size());
   });
   return pairs;
@@ -32,7 +31,7 @@ std::vector<std::u16string> plain_words(const std::filesystem::path& data) {
   std::vector<std::u16string> words{u"LanguageTool"};
   for (const auto* name : {"en/hunspell/spelling.txt", "en/hunspell/spelling_custom.txt", "spelling_global.txt", "en/multiwords.txt",
                            "en/hunspell/spelling_en-US.txt"}) {
-    rules::for_each_entry(data / "resource" / name, [&](std::string_view line) {
+    for_each_entry(data / "resource" / name, [&](std::string_view line) {
       if (const std::string form = spelling_form(line); !form.empty()) words.push_back(to_utf16(form));
     });
   }
@@ -41,11 +40,11 @@ std::vector<std::u16string> plain_words(const std::filesystem::path& data) {
 
 bool misspelled_in(const Lexicon& lexicon, std::string_view word) {
   if (word.empty() || word == "LanguageTool" || word == "LanguageTooler") return false;
-  if ((utf16_length(word) == 1 && !rules::is_letter(word)) || rules::contains_digit(word)) return false;
+  if ((utf16_length(word) == 1 && !is_letter(word)) || contains_digit(word)) return false;
   if (lexicon.contains(word)) return false;
-  if (rules::is_mixed_case(word)) return true;
+  if (is_mixed_case(word)) return true;
   const std::string lower = lowercase(word);
-  return !lexicon.contains(lower) && !(rules::is_all_uppercase(word) && lexicon.contains(uppercase_first(lower)));
+  return !lexicon.contains(lower) && !(is_all_uppercase(word) && lexicon.contains(uppercase_first(lower)));
 }
 
 int frequency_in(const Lexicon& lexicon, const std::string& word) {
@@ -62,7 +61,7 @@ void append_split_words(const Lexicon& lexicon, const std::string& word, std::ve
     const auto accepts = [&](const std::string& part, bool capitalized) {
       return lexicon.contains(part) || (capitalized && lexicon.contains(lowercase(part)));
     };
-    if (accepts(first, rules::starts_with_uppercase(first)) && accepts(second, rules::is_capitalized(second))) {
+    if (accepts(first, starts_with_uppercase(first)) && accepts(second, is_capitalized(second))) {
       std::string text = first + " " + second;
       const int weight = suggestion_weight(1, lexicon.frequency(text).value_or(0));
       suggestions.push_back({std::move(text), weight});
@@ -74,7 +73,7 @@ template <typename Convert>
 void convert_case(std::vector<Suggestion>& suggestions, std::string_view word, Convert convert) {
   std::unordered_set<std::string> seen;
   std::erase_if(suggestions, [&](Suggestion& suggestion) {
-    if (std::string converted = convert(suggestion.text); converted != word && !rules::is_mixed_case(suggestion.text))
+    if (std::string converted = convert(suggestion.text); converted != word && !is_mixed_case(suggestion.text))
       suggestion.text = std::move(converted);
     return !seen.insert(suggestion.text).second;
   });
@@ -96,9 +95,9 @@ struct Speller::State {
     if (length <= max_searched_length && !lexicon.contains(word))
       suggestions = SpellingSearch(lexicon, replacements, distance).similar_words(word);
     append_split_words(lexicon, word, suggestions);
-    if (rules::is_all_uppercase(word)) {
+    if (is_all_uppercase(word)) {
       convert_case(suggestions, word, uppercase);
-    } else if (rules::starts_with_uppercase(word)) {
+    } else if (starts_with_uppercase(word)) {
       convert_case(suggestions, word, uppercase_first);
     }
     return suggestions;
@@ -128,7 +127,7 @@ Speller::~Speller() = default;
 bool Speller::misspelled(std::string_view word) const {
   if (!misspelled_as_one_word(word)) return false;
   if (!word.contains('-')) return true;
-  return std::ranges::any_of(rules::split(word, '-'), [&](const std::string& part) { return misspelled_as_one_word(part); });
+  return std::ranges::any_of(split(word, '-'), [&](const std::string& part) { return misspelled_as_one_word(part); });
 }
 
 bool Speller::misspelled_as_one_word(std::string_view word) const {

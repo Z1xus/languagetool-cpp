@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "analysis.hpp"
-#include "dictionary.hpp"
+#include "speller.hpp"
 
 class CodedRules {
  public:

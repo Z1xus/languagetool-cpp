@@ -10,8 +10,8 @@
 #include <utility>
 
 #include "regex.hpp"
-#include "rules_text.hpp"
 #include "spelling_tables.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -59,17 +59,13 @@ void remove_repeated(Words& words) {
   std::erase_if(words, [&](const std::string& word) { return !seen.insert(word).second; });
 }
 
-bool is_continuation(char byte) { return (byte & 0xC0) == 0x80; }
-
 std::pair<std::string, std::string> split_after_first_character(std::string_view text) {
-  std::size_t end = 1;
-  while (end < text.size() && is_continuation(text[end])) ++end;
+  const std::size_t end = next_character(text, 0);
   return {std::string(text.substr(0, end)), std::string(text.substr(end))};
 }
 
 std::pair<std::string, std::string> split_before_last_character(std::string_view text) {
-  std::size_t start = text.size() - 1;
-  while (start > 0 && is_continuation(text[start])) --start;
+  const std::size_t start = previous_character(text, text.size());
   return {std::string(text.substr(0, start)), std::string(text.substr(start))};
 }
 
@@ -80,12 +76,6 @@ bool is_address(std::string_view word) {
   constexpr std::array<std::string_view, 4> url_starts{"http://", "https://", "ftp://", "www."};
   return std::ranges::any_of(url_starts, [&](std::string_view start) { return word.starts_with(start); }) ||
          (word.contains('/') && url.matches(word)) || (word.contains('@') && email.matches(word));
-}
-
-bool is_emoji(std::string_view word) {
-  static const Regex plain_text(R"(^[\p{L}\d\p{P}\p{Zs}]+$)");
-  constexpr unsigned char first_supplementary_lead = 0xF0;
-  return std::ranges::any_of(word, [](unsigned char byte) { return byte >= first_supplementary_lead; }) && !plain_text.matches(word);
 }
 
 bool is_punctuation(std::string_view word) {
@@ -130,27 +120,27 @@ struct SpellingRule::State {
       : speller(speller), tagger(tagger), synthesizer(synthesizer) {
     const auto english = data / "resource/en";
     const auto add_lines = [](const std::filesystem::path& path, std::unordered_set<std::string>& words) {
-      rules::for_each_entry(path, [&](std::string_view line) { words.emplace(rules::trim(rules::without_comment(line))); });
+      for_each_entry(path, [&](std::string_view line) { words.emplace(without_comment(line)); });
     };
     for (const auto* name : {"hunspell/ignore.txt", "hunspell/spelling.txt", "hunspell/spelling_custom.txt", "../spelling_global.txt",
                              "multiwords.txt", "hunspell/spelling_en-US.txt"})
       add_lines(english / name, ignored_words);
     for (const auto* name : {"hunspell/prohibit.txt", "hunspell/prohibit_custom.txt"}) add_lines(english / name, prohibited_words);
-    rules::for_each_entry(english / "en-US-GB.txt", [&](std::string_view line) {
-      const Words variants = rules::split(line, ';');
+    for_each_entry(english / "en-US-GB.txt", [&](std::string_view line) {
+      const Words variants = split(line, ';');
       american_spellings[lowercase(variants.at(1))] = variants.at(0);
     });
   }
 
   void check(const Sentence& sentence, std::vector<Match>& found) const {
     bool before_first_word = true;
-    for (std::size_t index = 0; index < rules::word_count(sentence); ++index) {
-      const Token& token = rules::word(sentence, index);
+    for (std::size_t index = 0; index < word_count(sentence); ++index) {
+      const Token& token = word(sentence, index);
       if (token.sentence_start) continue;
       if (!token.immunized && !token.ignored_by_speller && !accepted.get(token.text, [&](std::string_view text) { return accepts(text); }))
         check_word(sentence, index, found);
       if (!before_first_word) continue;
-      if (!found.empty() && index + 1 < rules::word_count(sentence)) capitalize_suggestions(found.front());
+      if (!found.empty() && index + 1 < word_count(sentence)) capitalize_suggestions(found.front());
       before_first_word = is_punctuation(view(token.text));
     }
   }
@@ -168,13 +158,13 @@ struct SpellingRule::State {
 
   bool ignores_in_any_case(std::string_view word) const {
     return ignored_words.contains(std::string(word)) || utf16_length(word) <= 1 ||
-           (!rules::is_mixed_case(word) && ignored_words.contains(lowercase(word)));
+           (!is_mixed_case(word) && ignored_words.contains(lowercase(word)));
   }
 
   void check_word(const Sentence& sentence, std::size_t index, std::vector<Match>& found) const {
-    const Token& token = rules::word(sentence, index);
+    const Token& token = word(sentence, index);
     if (!found.empty() && found.back().to > token.start) return;
-    const std::string word(view(token.text));
+    const std::string misspelling(view(token.text));
     Match match{std::string(rule_id), token.start, token.end, {}, rule_priority};
     std::string before;
     std::string after;
@@ -187,25 +177,24 @@ struct SpellingRule::State {
       match.suggestions = std::move(respacing.suggestions);
       complete = speller.misspelled(neighbor);
     };
-    if (index > 0 && rules::preceded_by_whitespace(token)) {
-      const Token& previous = rules::word(sentence, index - 1);
+    if (index > 0 && preceded_by_whitespace(token)) {
+      const Token& previous = word(sentence, index - 1);
       const std::string_view neighbor = view(previous.text);
-      if (Respacing respacing = respace(neighbor, word, neighbor); !respacing.suggestions.empty()) {
+      if (Respacing respacing = respace(neighbor, misspelling, neighbor); !respacing.suggestions.empty()) {
         before = std::string(neighbor) + " ";
         respace_with(previous, token, neighbor, std::move(respacing));
       }
     }
-    if (match.suggestions.empty() && index + 1 < rules::word_count(sentence) &&
-        rules::preceded_by_whitespace(rules::word(sentence, index + 1))) {
-      const Token& next = rules::word(sentence, index + 1);
+    if (match.suggestions.empty() && index + 1 < word_count(sentence) && preceded_by_whitespace(word(sentence, index + 1))) {
+      const Token& next = word(sentence, index + 1);
       const std::string_view neighbor = view(next.text);
-      if (Respacing respacing = respace(word, neighbor, neighbor); !respacing.suggestions.empty()) {
+      if (Respacing respacing = respace(misspelling, neighbor, neighbor); !respacing.suggestions.empty()) {
         after = " " + std::string(neighbor);
         respace_with(token, next, neighbor, std::move(respacing));
       }
     }
-    if (!complete) append_word_suggestions(word, std::move(before), after, match.suggestions);
-    prefer_known_forms(word, match.suggestions);
+    if (!complete) append_word_suggestions(misspelling, std::move(before), after, match.suggestions);
+    prefer_known_forms(misspelling, match.suggestions);
     std::erase_if(match.suggestions, is_unlikely_phrase);
     found.push_back(std::move(match));
   }
@@ -273,7 +262,7 @@ struct SpellingRule::State {
   }
 
   Words hyphenated_suggestions(const std::string& word) const {
-    const Words parts = rules::split(word, '-');
+    const Words parts = split(word, '-');
     Words suggestions;
     for (std::size_t corrected = 0; corrected < parts.size(); ++corrected) {
       if (!speller.misspelled(parts[corrected])) continue;
@@ -339,7 +328,7 @@ struct SpellingRule::State {
       remove_repeated(forms);
       suggestions = std::move(forms);
     } else if (const auto american = american_spellings.find(lowercase(word)); american != american_spellings.end()) {
-      suggestions = {rules::starts_with_uppercase(word) ? uppercase_first(american->second) : american->second};
+      suggestions = {starts_with_uppercase(word) ? uppercase_first(american->second) : american->second};
     }
   }
 
@@ -369,7 +358,7 @@ struct SpellingRule::State {
   std::unordered_set<std::string> ignored_words;
   std::unordered_set<std::string> prohibited_words;
   std::unordered_map<std::string, std::string> american_spellings;
-  mutable rules::SymbolMemo<bool> accepted;
+  mutable SymbolMemo<bool> accepted;
 };
 
 SpellingRule::SpellingRule(const std::filesystem::path& data, const Speller& speller, const Tagger& tagger, const Synthesizer& synthesizer)

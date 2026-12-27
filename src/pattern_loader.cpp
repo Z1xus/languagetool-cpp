@@ -6,12 +6,10 @@
 
 #include "pattern_priority.hpp"
 #include "pattern_xml.hpp"
+#include "text.hpp"
 
 namespace {
 
-constexpr std::string_view suggestion_start = "<suggestion>";
-constexpr std::string_view suggestion_end = "</suggestion>";
-constexpr std::string_view spelling_check_mark = "<pleasespellme/>";
 constexpr char match_element_mark = '\x01';
 
 bool is_yes(pugi::xml_node node, const char* attribute) { return std::string_view(node.attribute(attribute).value()) == "yes"; }
@@ -28,12 +26,6 @@ std::string direct_text(pugi::xml_node node) {
   for (const auto child : node.children()) {
     if (is_text(child)) text += child.value();
   }
-  return text;
-}
-
-std::string_view trimmed(std::string_view text) {
-  while (!text.empty() && static_cast<unsigned char>(text.front()) <= ' ') text.remove_prefix(1);
-  while (!text.empty() && static_cast<unsigned char>(text.back()) <= ' ') text.remove_suffix(1);
   return text;
 }
 
@@ -80,14 +72,14 @@ std::optional<FilterUse> read_filter(pugi::xml_node rule) {
   const auto node = rule.child("filter");
   if (!node) return std::nullopt;
   FilterUse filter{node.attribute("class").value(), {}};
-  std::string_view rest = trimmed(node.attribute("args").value());
+  std::string_view rest = trim(node.attribute("args").value());
   while (!rest.empty()) {
     const auto end = std::min(rest.find_first_of(" \t\r\n"), rest.size());
     const auto argument = rest.substr(0, end);
     const auto colon = argument.find(':');
     if (colon == std::string_view::npos) throw std::runtime_error("invalid filter argument " + std::string(argument));
     filter.arguments.emplace_back(argument.substr(0, colon), argument.substr(colon + 1));
-    rest = trimmed(rest.substr(end));
+    rest = trim(rest.substr(end));
   }
   return filter;
 }
@@ -176,7 +168,7 @@ class TokenReader {
     test.negated = is_yes(node, "negate");
     if (const auto tag = node.attribute("postag")) {
       test.has_tag = true;
-      test.tag = is_yes(node, "postag_regexp") ? tests_.tags.add(trimmed(tag.value()), SymbolTests::Syntax::regex, Regex::Case::sensitive)
+      test.tag = is_yes(node, "postag_regexp") ? tests_.tags.add(trim(tag.value()), SymbolTests::Syntax::regex, Regex::Case::sensitive)
                                                : tests_.tags.add(tag.value(), SymbolTests::Syntax::literal, Regex::Case::sensitive);
       test.tag_negated = is_yes(node, "negate_pos");
     }
@@ -193,7 +185,7 @@ class TokenReader {
       if (!text.empty() || node.attribute("postag")) {
         const auto explicit_case = node.attribute("case_sensitive");
         const bool sensitive = requires_case(text) || (explicit_case ? is_yes(node, "case_sensitive") : token_case);
-        auto test = reading_test(node, trimmed(text), sensitive);
+        auto test = reading_test(node, trim(text), sensitive);
         test.spacing = ReadingTest::Spacing::any;
         if (previous) {
           element.previous_exceptions.push_back(test);
@@ -221,7 +213,7 @@ class TokenReader {
         text += '\\' + std::to_string(reference->token);
       }
     }
-    const auto pattern = trimmed(text);
+    const auto pattern = trim(text);
     const bool case_from_pattern = !node.attribute("case_sensitive") || node.child("exception");
     const bool sensitive = token_case || (case_from_pattern && requires_case(pattern));
     element.reading = reading_test(node, pattern, sensitive);

@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -87,6 +88,10 @@ struct FilterUse {
   std::string java_class;
   std::vector<std::pair<std::string, std::string>> arguments;
 };
+
+inline constexpr std::string_view suggestion_start = "<suggestion>";
+inline constexpr std::string_view suggestion_end = "</suggestion>";
+inline constexpr std::string_view spelling_check_mark = "<pleasespellme/>";
 
 struct SuggestionText {
   std::string text;

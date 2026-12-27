@@ -5,8 +5,7 @@
 #include <stdexcept>
 #include <unordered_map>
 
-#include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 #include "unicode.hpp"
 
 namespace {
@@ -34,19 +33,13 @@ struct Range {
 };
 
 void add_with_case_variants(Phrases& phrases, std::string_view original, Symbol lemma, const PhraseTag* tag) {
-  static const Regex camel_case("[a-z]+[A-Z][A-Za-z]+");
   std::vector<std::string> variants{std::string(original)};
   const auto add_variant = [&](std::string variant) {
     if (variant != original && !phrases.contains(variant)) variants.push_back(std::move(variant));
   };
-  if (!camel_case.matches(original)) add_variant(uppercase(original));
+  if (!is_camel_case(original)) add_variant(uppercase(original));
   add_variant(uppercase_first(original));
   for (auto& variant : variants) phrases.insert_or_assign(variant, Phrase{variant, lemma, tag});
-}
-
-void add_reading(Token& token, Reading reading) {
-  if (!token.readings.empty() && token.readings.back().tag == Symbol::none) token.readings.pop_back();
-  token.readings.push_back(reading);
 }
 
 bool has_reading(const Token& token, Reading reading) { return std::ranges::contains(token.readings, reading); }
@@ -57,11 +50,9 @@ void remove_first_tagged(Token& token, Symbol tag) {
 }
 
 void replace_readings(Token& token, Reading reading) {
-  static const Symbol sentence_end = intern("SENT_END");
-  static const Symbol paragraph_end = intern("PARA_END");
   token.readings.assign(1, reading);
-  if (token.sentence_end) token.readings.push_back({reading.lemma, sentence_end});
-  if (token.paragraph_end) token.readings.push_back({reading.lemma, paragraph_end});
+  if (token.sentence_end) token.readings.push_back({reading.lemma, sentence_end_tag()});
+  if (token.paragraph_end) token.readings.push_back({reading.lemma, paragraph_end_tag()});
 }
 
 }  // namespace
@@ -82,14 +73,14 @@ struct Multiwords::State {
 
 Multiwords::State::State(const std::filesystem::path& data) {
   Phrases spelling_only;
-  rules::for_each_entry(data / "resource/spelling_global.txt", [&](std::string_view line) {
-    const auto entry = rules::without_comment(line);
+  for_each_entry(data / "resource/spelling_global.txt", [&](std::string_view line) {
+    const auto entry = without_comment(line);
     if (!entry.empty()) add_with_case_variants(spelling_only, entry, Symbol::none, nullptr);
   });
 
   Phrases tagged;
-  rules::for_each_entry(data / "resource/en/multiwords.txt", [&](std::string_view line) {
-    const auto entry = rules::without_comment(line);
+  for_each_entry(data / "resource/en/multiwords.txt", [&](std::string_view line) {
+    const auto entry = without_comment(line);
     if (entry.empty()) return;
     const auto separator = entry.find('\t');
     if (separator == std::string_view::npos) throw std::runtime_error("multiwords.txt: no tag in '" + std::string(entry) + "'");

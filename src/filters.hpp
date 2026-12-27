@@ -12,6 +12,7 @@
 
 #include "analysis.hpp"
 #include "dictionary.hpp"
+#include "speller.hpp"
 
 struct FilterCall {
   const Sentence& sentence;

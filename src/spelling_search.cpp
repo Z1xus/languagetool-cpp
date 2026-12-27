@@ -17,11 +17,6 @@ constexpr int max_searches = 14;
 constexpr int max_respelling_depth = 6;
 constexpr int min_length_for_respelling_search = 4;
 
-int continuation_bytes(char lead) {
-  const auto byte = static_cast<unsigned char>(lead);
-  return byte >= 0xF0 ? 3 : byte >= 0xE0 ? 2 : byte >= 0xC0 ? 1 : 0;
-}
-
 std::uint64_t letter_bit(char16_t letter) { return std::uint64_t{1} << letter % 64; }
 
 bool matches_at(const std::u16string& word, int position, const std::u16string& part) {

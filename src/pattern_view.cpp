@@ -2,16 +2,6 @@
 
 #include <algorithm>
 
-Symbol sentence_end_tag() {
-  static const Symbol tag = intern("SENT_END");
-  return tag;
-}
-
-Symbol paragraph_end_tag() {
-  static const Symbol tag = intern("PARA_END");
-  return tag;
-}
-
 bool is_real_tag(Symbol tag) { return tag != Symbol::none && tag != sentence_end_tag() && tag != paragraph_end_tag(); }
 
 void SentenceView::assign(const Sentence& sentence) {

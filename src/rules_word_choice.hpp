@@ -5,7 +5,7 @@
 
 #include "indefinite_article.hpp"
 #include "regex.hpp"
-#include "rules_text.hpp"
+#include "text.hpp"
 
 namespace rules {
 

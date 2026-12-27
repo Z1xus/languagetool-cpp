@@ -4,7 +4,6 @@
 #include <unordered_set>
 
 #include "regex.hpp"
-#include "unicode.hpp"
 
 namespace rules {
 
