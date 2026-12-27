@@ -17,8 +17,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr auto selection_lifetime = 5min;
-constexpr auto cleared_lifetime = 10s;
+constexpr auto selection_lifetime = 10s;
 constexpr auto transfer_timeout = 2s;
 constexpr std::array<std::string_view, 3> text_types{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain"};
 
@@ -195,8 +194,6 @@ void Selection::finish_poll(short display_events, short transfer_events) {
 
 std::string Selection::take() {
   const auto held = std::exchange(state_->held, std::nullopt);
-  const auto now = Clock::now();
-  if (!held || now - held->selected > selection_lifetime) return {};
-  if (held->cleared && now - *held->cleared > cleared_lifetime) return {};
+  if (!held || Clock::now() - held->cleared.value_or(held->selected) > selection_lifetime) return {};
   return held->text;
 }

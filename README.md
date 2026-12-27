@@ -36,6 +36,7 @@ languagetool check < notes.txt
 
 - Only does American English, plain text, up to 4 MiB
 - Always picks the first suggestion
+- `:fix` only works within 10 seconds of selecting the text
 - Doesn't use LanguageTool's n-gram data
 - Your compositor has to support `ext-data-control-v1`
 
