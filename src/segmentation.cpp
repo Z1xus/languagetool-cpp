@@ -55,8 +55,14 @@ std::string break_pattern(const std::string& before, const std::string& after) {
   return "(?>" + before + ")(?:(?=" + after + ")|(*SKIP)(*FAIL))";
 }
 
-std::string exception_pattern(const std::string& before, const std::string& after) {
+std::string exception_pattern(std::string_view before, const std::string& after) {
+  static constexpr std::string_view word_boundary = "\\b";
   std::string pattern;
+  // pcre2 jit misses matches of variable-length lookbehinds that end with an assertion
+  if (fixed_ending(before).ends_with(word_boundary)) {
+    pattern += word_boundary;
+    before.remove_suffix(word_boundary.size());
+  }
   if (const std::string_view ending = fixed_ending(before); !ending.empty()) pattern += "(?<=" + std::string(ending) + ")";
   if (!after.empty()) pattern += "(?=" + after + ")";
   if (!before.empty()) pattern += "(?<=" + bounded_repeats(before) + ")";

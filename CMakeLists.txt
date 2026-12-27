@@ -12,11 +12,11 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -flto -DNDEBUG")
 
 include(GNUInstallDirs)
 include(FetchContent)
-set(PCRE2_SUPPORT_JIT ON)
+set(PCRE2_SUPPORT_JIT ON CACHE BOOL "" FORCE)
 set(PCRE2_BUILD_PCRE2GREP OFF)
 set(PCRE2_BUILD_TESTS OFF)
 set(PCRE2_STATIC_PIC ON)
-FetchContent_Declare(pcre2 GIT_REPOSITORY https://github.com/PCRE2Project/pcre2 GIT_TAG pcre2-10.47 GIT_SHALLOW ON EXCLUDE_FROM_ALL)
+FetchContent_Declare(pcre2 GIT_REPOSITORY https://github.com/PCRE2Project/pcre2 GIT_TAG pcre2-10.50 GIT_SHALLOW ON EXCLUDE_FROM_ALL)
 FetchContent_Declare(pugixml GIT_REPOSITORY https://github.com/zeux/pugixml GIT_TAG v1.15 GIT_SHALLOW ON EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(pcre2 pugixml)
 
